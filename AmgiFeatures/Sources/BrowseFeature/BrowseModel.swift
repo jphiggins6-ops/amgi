@@ -46,6 +46,8 @@ final class BrowseModel {
     var hasMorePages = true
     var allTags: [String] = []
     var activeTag: String?
+    /// Only notes with a picture in any field (the Pictures chip).
+    var picturesOnly = false
     var sortOrder: BrowseSortOrder = .dateDesc {
         didSet { resort() }
     }
@@ -70,6 +72,7 @@ final class BrowseModel {
     @ObservationIgnored @Dependency(\.cardClient) private var cardClient
     @ObservationIgnored @Dependency(\.tagClient) private var tagClient
     @ObservationIgnored @Dependency(\.notetypesService) private var notetypesService
+    @ObservationIgnored @Dependency(\.mediaClient) private var mediaClient
 
     // MARK: - Derived
 
@@ -221,6 +224,14 @@ final class BrowseModel {
             ?? note
     }
 
+    // MARK: - Pictures
+
+    /// The note's pictures, in field order, as media files on the phone.
+    /// Empty for a note still loading (its fields aren't known yet).
+    func pictureURLs(of note: NoteRecord) -> [URL] {
+        FieldPictures.tags(in: note.flds).compactMap { mediaClient.localURL($0.filename) }
+    }
+
     // MARK: - Mutations
 
     func delete(_ id: NoteID) async {
@@ -279,12 +290,19 @@ final class BrowseModel {
         if let tag = activeTag {
             parts.append("tag:\"\(tag)\"")
         }
+        if picturesOnly {
+            parts.append(Self.hasPictureSearch)
+        }
         let trimmed = searchText.trimmingCharacters(in: .whitespaces)
         if !trimmed.isEmpty {
             parts.append(trimmed)
         }
         return parts.joined(separator: " ")
     }
+
+    /// Notes with a picture: plain words are found anywhere in a field's
+    /// HTML, so this finds an `<img` tag in any field, Extra included.
+    static let hasPictureSearch = "\"<img\""
 
     private func collectCardIDs(for noteIDs: Set<NoteID>) async -> [CardID] {
         var result: [CardID] = []

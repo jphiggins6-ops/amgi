@@ -11,6 +11,8 @@ import Theme
 #if canImport(UIKit)
 import UIKit
 #endif
+import Foundation
+import UniformTypeIdentifiers
 
 /// Edit Note container: owns the toolbar (Paste and Save) and the transient
 /// "Saved" toast, and drives a `NoteEditorModel` for the notetype lookup +
@@ -127,10 +129,22 @@ package struct NoteEditorView: View {
 struct NoteEditorContent: View {
     @Environment(\.palette) private var palette
     @Bindable var model: NoteEditorModel
+    #if canImport(UIKit)
+    @State private var openedPicture: NotePicture?
+    @State private var pictureDone = PictureDone()
+    #endif
 
     var body: some View {
         ScrollViewReader { proxy in
             Form {
+                #if canImport(UIKit)
+                // First, so an old card's pictures are a tap away: to copy,
+                // share or save.
+                let pictures = model.pictures
+                if !pictures.isEmpty {
+                    NotePicturesSection(pictures: pictures, opened: $openedPicture, done: pictureDone)
+                }
+                #endif
                 Section {
                     ForEach(Array(model.fieldNames.enumerated()), id: \.element) { index, name in
                         VStack(alignment: .leading, spacing: 4) {
@@ -166,6 +180,12 @@ struct NoteEditorContent: View {
                     TagsRow(tags: $model.tags)
                 }
             }
+            #if canImport(UIKit)
+            .overlay(alignment: .top) { PictureDoneBanner(done: pictureDone) }
+            .sheet(item: $openedPicture) { picture in
+                PictureViewer(picture: picture)
+            }
+            #endif
             .onChange(of: model.pasteCount) { _, _ in
                 // Bring the end of the field that was pasted into on screen,
                 // once the rebuilt editor has taken its new height.
@@ -178,6 +198,282 @@ struct NoteEditorContent: View {
         }
     }
 }
+
+// MARK: - Pictures
+
+/// A picture in a note: the media file one of its fields shows.
+struct NotePicture: Identifiable, Hashable {
+    let filename: String
+    /// The field it's in, "Extra" say.
+    let fieldName: String
+    let url: URL
+
+    var id: String { "\(fieldName)/\(filename)" }
+}
+
+#if canImport(UIKit)
+/// The note's pictures, one row each (a row's long-press menu is only its
+/// own as a row of its own). A tap opens one full size; the ⋯ button or a
+/// long press copies, shares or saves it without opening it.
+struct NotePicturesSection: View {
+    let pictures: [NotePicture]
+    @Binding var opened: NotePicture?
+    let done: PictureDone
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Section {
+            ForEach(pictures) { picture in
+                HStack(spacing: 12) {
+                    Button { opened = picture } label: {
+                        HStack(spacing: 12) {
+                            PictureThumbnail(url: picture.url, side: 64)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(picture.fieldName)
+                                    .amgiFont(.bodyEmphasis)
+                                    .foregroundStyle(palette.textPrimary)
+                                Text(picture.filename)
+                                    .amgiFont(.micro)
+                                    .foregroundStyle(palette.textSecondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Picture in \(picture.fieldName)")
+                    .accessibilityHint("Opens it, to copy, share or save")
+                    Menu {
+                        PictureActions(picture: picture, done: done)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.system(size: 22))
+                            .frame(width: 36, height: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Copy, share or save")
+                }
+                .contextMenu {
+                    PictureActions(picture: picture, done: done)
+                } preview: {
+                    PictureFullSize(url: picture.url)
+                        .frame(minWidth: 240, minHeight: 240)
+                }
+            }
+        } header: {
+            HStack {
+                Text(pictures.count == 1 ? "Picture" : "Pictures (\(pictures.count))")
+                Spacer()
+                if pictures.count > 1 {
+                    ShareLink(items: pictures.map(\.url)) {
+                        Label("Share All", systemImage: "square.and.arrow.up")
+                            .labelStyle(.titleAndIcon)
+                    }
+                    .textCase(nil)
+                }
+            }
+        } footer: {
+            Text("Tap a picture to open it. Copy, share or save it from ⋯.")
+        }
+    }
+}
+
+/// Copy, Share and Save to Photos for one picture, for a menu.
+struct PictureActions: View {
+    let picture: NotePicture
+    let done: PictureDone
+
+    var body: some View {
+        Button("Copy", systemImage: "doc.on.doc") {
+            done.show(PictureFile.copy(picture.url) ? "Copied" : "Couldn’t copy the picture")
+        }
+        ShareLink(item: picture.url) {
+            Label("Share…", systemImage: "square.and.arrow.up")
+        }
+        Button("Save to Photos", systemImage: "photo.badge.arrow.down") {
+            done.show(PictureFile.saveToPhotos(picture.url) ? "Saved to Photos" : "Couldn’t save the picture")
+        }
+    }
+}
+
+/// One picture full size, to zoom into, with Copy, Share and Save to
+/// Photos along the bottom.
+struct PictureViewer: View {
+    let picture: NotePicture
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var zoom: CGFloat = 1
+    @State private var steadyZoom: CGFloat = 1
+    @State private var done = PictureDone()
+
+    var body: some View {
+        NavigationStack {
+            ScrollView([.horizontal, .vertical]) {
+                PictureFullSize(url: picture.url)
+                    .scaleEffect(zoom)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding()
+            }
+            .gesture(
+                MagnifyGesture()
+                    .onChanged { zoom = max(1, min(steadyZoom * $0.magnification, 6)) }
+                    .onEnded { _ in steadyZoom = zoom }
+            )
+            .onTapGesture(count: 2) {
+                withAnimation { zoom = zoom > 1 ? 1 : 2.5 }
+                steadyZoom = zoom
+            }
+            .overlay(alignment: .top) { PictureDoneBanner(done: done) }
+            .navigationTitle(picture.fieldName)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+                ToolbarItemGroup(placement: .bottomBar) {
+                    Button("Copy", systemImage: "doc.on.doc") {
+                        done.show(PictureFile.copy(picture.url) ? "Copied" : "Couldn’t copy the picture")
+                    }
+                    .labelStyle(.titleAndIcon)
+                    Spacer()
+                    ShareLink(item: picture.url) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
+                    .labelStyle(.titleAndIcon)
+                    Spacer()
+                    Button("Save", systemImage: "photo.badge.arrow.down") {
+                        done.show(PictureFile.saveToPhotos(picture.url) ? "Saved to Photos" : "Couldn’t save the picture")
+                    }
+                    .labelStyle(.titleAndIcon)
+                }
+            }
+        }
+    }
+}
+
+/// A short "Copied" or "Saved to Photos" at the top, gone after a moment.
+@MainActor
+@Observable
+final class PictureDone {
+    private(set) var message: String?
+    @ObservationIgnored private var hide: Task<Void, Never>?
+
+    func show(_ text: String) {
+        message = text
+        hide?.cancel()
+        hide = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.6))
+            guard !Task.isCancelled else { return }
+            self?.message = nil
+        }
+    }
+}
+
+struct PictureDoneBanner: View {
+    let done: PictureDone
+
+    var body: some View {
+        if let message = done.message {
+            Text(message)
+                .amgiFont(.bodyEmphasis)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .amgiMaterial(.light, in: Capsule())
+                .padding(.top, 8)
+                .transition(.opacity)
+                .sensoryFeedback(.success, trigger: message)
+        }
+    }
+}
+
+/// Copying and saving a picture file.
+@MainActor
+enum PictureFile {
+    /// Puts the file on the clipboard as itself (a GIF stays a GIF), and as
+    /// an image, which every app can paste.
+    static func copy(_ url: URL) -> Bool {
+        guard let data = try? Data(contentsOf: url), let image = UIImage(data: data) else { return false }
+        var item: [String: Any] = [UTType.png.identifier: image.pngData() ?? data]
+        if let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image) {
+            item[type.identifier] = data
+        }
+        UIPasteboard.general.items = [item]
+        return true
+    }
+
+    static func saveToPhotos(_ url: URL) -> Bool {
+        guard let image = UIImage(contentsOfFile: url.path) else { return false }
+        UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil)
+        return true
+    }
+}
+
+/// Reading picture files, off the main thread.
+enum PictureLoading {
+    /// The picture made small enough for a thumbnail.
+    @concurrent static func thumbnail(of url: URL, side: CGFloat) async -> UIImage? {
+        guard let image = UIImage(contentsOfFile: url.path) else { return nil }
+        let scale = 3.0
+        let small = await image.byPreparingThumbnail(ofSize: CGSize(width: side * scale, height: side * scale))
+        return small ?? image
+    }
+
+    @concurrent static func fullSize(of url: URL) async -> UIImage? {
+        await UIImage(contentsOfFile: url.path)?.byPreparingForDisplay()
+    }
+}
+
+/// A square thumbnail of a picture file, loaded off the main thread.
+struct PictureThumbnail: View {
+    let url: URL
+    let side: CGFloat
+
+    @Environment(\.palette) private var palette
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(palette.surface)
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Image(systemName: "photo")
+                    .foregroundStyle(palette.textTertiary)
+            }
+        }
+        .frame(width: side, height: side)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .task(id: url) { image = await PictureLoading.thumbnail(of: url, side: side) }
+    }
+}
+
+/// A picture at full size, fitted to the space it's given.
+struct PictureFullSize: View {
+    let url: URL
+
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: url) { image = await PictureLoading.fullSize(of: url) }
+    }
+}
+#endif
 
 // MARK: - Preview
 

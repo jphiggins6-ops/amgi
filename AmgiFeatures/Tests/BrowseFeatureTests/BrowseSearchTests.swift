@@ -65,6 +65,9 @@ struct BrowseSearchTests {
 
         model.activeTag = "verb"
         #expect(model.searchQuery == "tag:\"verb\" kanji")
+
+        model.picturesOnly = true
+        #expect(model.searchQuery == "tag:\"verb\" \"<img\" kanji")
     }
 
     // MARK: Debounce

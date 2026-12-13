@@ -7,6 +7,7 @@
 
 import AppCore
 import AnkiKit
+import BrowseFeature
 import DecksFeature
 import GraveyardFeature
 import ReaderFeature
@@ -38,7 +39,7 @@ struct MainTabView: View {
     @Environment(\.startSync) private var startSync
 
     private enum MainTab: Hashable {
-        case library, read, stats, graveyard
+        case library, browse, read, stats, graveyard
     }
 
     @State private var selection: MainTab = .library
@@ -61,7 +62,13 @@ struct MainTabView: View {
                     }
                 }
             }
-            // 2. Reader
+            // 2. Browse — every card, searchable, its pictures a tap away.
+            Tab("Browse", systemImage: "magnifyingglass", value: MainTab.browse) {
+                NavigationStack {
+                    BrowseView()
+                }
+            }
+            // 3. Reader
             if showReaderTab {
                 Tab("Read", systemImage: "book", value: MainTab.read) {
                     NavigationStack {
@@ -69,13 +76,13 @@ struct MainTabView: View {
                     }
                 }
             }
-            // 3. Stats
+            // 4. Stats
             Tab("Stats", systemImage: "chart.bar", value: MainTab.stats) {
                 NavigationStack {
                     StatsDashboardView(refreshID: refreshID)
                 }
             }
-            // 4. Graveyard — red- and orange-flagged cards, to fix or delete.
+            // 5. Graveyard — red- and orange-flagged cards, to fix or delete.
             Tab("Graveyard", systemImage: "flag.2.crossed", value: MainTab.graveyard) {
                 NavigationStack {
                     GraveyardView()

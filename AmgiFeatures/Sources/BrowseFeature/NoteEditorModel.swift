@@ -76,6 +76,23 @@ final class NoteEditorModel {
         tags = note.tags.trimmingCharacters(in: .whitespaces)
     }
 
+    // MARK: - Pictures
+
+    /// Every picture in the note, field by field, that's on the phone.
+    var pictures: [NotePicture] {
+        var found: [NotePicture] = []
+        for (index, value) in fieldValues.enumerated() {
+            let fieldName = index < fieldNames.count ? fieldNames[index] : "Field \(index + 1)"
+            for tag in FieldPictures.tags(in: value) {
+                guard let url = mediaClient.localURL(tag.filename) else { continue }
+                found.append(NotePicture(filename: tag.filename, fieldName: fieldName, url: url))
+            }
+        }
+        // The same picture twice in one field shows once.
+        var seen: Set<String> = []
+        return found.filter { seen.insert($0.id).inserted }
+    }
+
     // MARK: - Paste
 
     /// The field Paste adds to; see `NotePaste.targetFieldIndex`.

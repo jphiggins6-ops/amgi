@@ -44,7 +44,7 @@ package struct BrowseView: View {
     package var body: some View {
         @Bindable var model = model
         decoratedContent
-            .searchable(text: $model.searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search notes...")
+            .searchable(text: $model.searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search all cards")
             .searchFocused($searchFocused)
             .task { await model.loadInitial() }
             // Keyed on the assembled query so text, deck, and tag changes all
@@ -280,20 +280,18 @@ struct BrowseContent: View {
     var body: some View {
         statefulContent
             .safeAreaInset(edge: .top) {
-                if !model.allDecks.isEmpty || !model.allTags.isEmpty {
-                    filterBar
-                }
+                filterBar
             }
     }
 
     @ViewBuilder
     private var statefulContent: some View {
         if model.notes.isEmpty && !model.isLoading && model.searchText.isEmpty
-            && model.activeDeck == nil && model.activeTag == nil {
+            && model.activeDeck == nil && model.activeTag == nil && !model.picturesOnly {
             ContentUnavailableView(
-                "Browse Notes",
+                "Browse",
                 systemImage: "magnifyingglass",
-                description: Text("Search by content, tags, or filter by deck.")
+                description: Text("Search every card by its words, or filter by deck, tag, or Pictures. Anki's searches work too: deck:Neuro, tag:stroke, added:7, is:due, \"Extra:*plexus*\".")
             )
         } else if model.notes.isEmpty && !model.isLoading && model.searchFailed {
             ContentUnavailableView {
@@ -349,7 +347,7 @@ struct BrowseContent: View {
                         Image(systemName: selectionState.contains(note.id) ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(selectionState.contains(note.id) ? palette.accent : palette.textSecondary)
                             .accessibilityHidden(true)   // the .isSelected trait already says this
-                        NoteRowView(note: note, notetypeName: model.notetypeNames[note.mid])
+                        NoteRowView(note: note, notetypeName: model.notetypeNames[note.mid], pictures: model.pictureURLs(of: note))
                     }
                     .contentShape(Rectangle())
                 }
@@ -363,7 +361,7 @@ struct BrowseContent: View {
                             Task { await model.performSearch() }
                         }
                     } label: {
-                        NoteRowView(note: note, notetypeName: model.notetypeNames[note.mid])
+                        NoteRowView(note: note, notetypeName: model.notetypeNames[note.mid], pictures: model.pictureURLs(of: note))
                             .onAppear { onRowAppear(note) }
                     }
                     NoteContextMenuButton(model: model, noteId: note.id) {
@@ -401,6 +399,7 @@ struct BrowseContent: View {
 
     private var filterBar: some View {
         VStack(spacing: 0) {
+            quickFilterRow
             if !model.allDecks.isEmpty {
                 deckFilterBar
             }
@@ -409,6 +408,35 @@ struct BrowseContent: View {
             }
         }
         .background(.bar)
+    }
+
+    /// Filters that aren't a deck or a tag, with how many notes match.
+    private var quickFilterRow: some View {
+        HStack(spacing: 8) {
+            Button {
+                model.picturesOnly.toggle()
+            } label: {
+                Label("Pictures", systemImage: "photo.on.rectangle")
+                    .amgiFont(.body)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(model.picturesOnly ? palette.accent : palette.surface)
+                    .foregroundStyle(model.picturesOnly ? .white : palette.textPrimary)
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(.pressScale)
+            .accessibilityAddTraits(model.picturesOnly ? .isSelected : [])
+            .accessibilityHint("Shows only notes with a picture in any field")
+            Spacer(minLength: 8)
+            if !model.isLoading && (!model.allNotes.isEmpty || !model.searchQuery.isEmpty) {
+                Text(model.allNotes.count == 1 ? "1 note" : "\(model.allNotes.count) notes")
+                    .amgiFont(.caption)
+                    .foregroundStyle(palette.textSecondary)
+                    .monospacedDigit()
+            }
+        }
+        .padding(.horizontal)
+        .padding(.top, 8)
     }
 
     private var tagChipRow: some View {
@@ -548,19 +576,41 @@ struct NoteRowView: View {
     @Environment(\.palette) private var palette
     let note: NoteRecord
     let notetypeName: String?
+    /// The note's pictures: the first shows beside it, so a picture is
+    /// easy to spot in a long list.
+    var pictures: [URL] = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(note.sfld)
-                .amgiFont(.body)
-                .lineLimit(1)
-            if let subtitle = composeNoteSubtitle(notetypeName: notetypeName, tags: note.tags) {
-                Text(subtitle)
-                    .amgiFont(.caption)
-                    .foregroundStyle(palette.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(note.sfld)
+                    .amgiFont(.body)
+                    .lineLimit(2)
+                if let subtitle = composeNoteSubtitle(notetypeName: notetypeName, tags: note.tags) {
+                    Text(subtitle)
+                        .amgiFont(.caption)
+                        .foregroundStyle(palette.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            #if canImport(UIKit)
+            if let first = pictures.first {
+                PictureThumbnail(url: first, side: 44)
+                    .overlay(alignment: .bottomTrailing) {
+                        if pictures.count > 1 {
+                            Text(verbatim: "\(pictures.count)")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 4)
+                                .background(.black.opacity(0.6), in: Capsule())
+                                .padding(2)
+                        }
+                    }
+                    .accessibilityLabel(pictures.count == 1 ? "Has a picture" : "Has \(pictures.count) pictures")
+            }
+            #endif
         }
         .padding(.vertical, 2)
     }

@@ -63,6 +63,8 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Saves a card’s picture to your Photos when you choose Save to Photos in Browse.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Hands-free mode listens for the words you say to answer cards: “show”, “again”, “good” and so on.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

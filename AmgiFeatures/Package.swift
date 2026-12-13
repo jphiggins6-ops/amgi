@@ -513,6 +513,7 @@ let package = Package(
             dependencies: [
                 "AppCore",
                 "AppShared",
+                "BrowseFeature",
                 "DecksFeature",
                 "GraveyardFeature",
                 "ReaderFeature",
