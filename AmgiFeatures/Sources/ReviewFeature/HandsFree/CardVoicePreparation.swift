@@ -1132,6 +1132,10 @@ enum CardVoiceBackground {
 
     @available(iOS 26.0, *)
     static func submitContinued(cards: Int) {
+        #if targetEnvironment(macCatalyst)
+        // A Mac app keeps running when it's left: nothing to ask for.
+        return
+        #else
         let identifier = bundle + ".voice." + UUID().uuidString
         guard BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: nil, launchHandler: continuedHandler()) else {
             return
@@ -1148,15 +1152,18 @@ enum CardVoiceBackground {
         } catch {
             Log.review.error("Couldn't carry on in the background: \(error.localizedDescription)")
         }
+        #endif
     }
 
     /// How far the work has got, for iOS to show: a hundred units a card,
     /// and `ticks` of the next while it's under way.
     static func report(_ box: BackgroundTaskBox, done: Int, of total: Int, ticks: Int64) {
+        #if !targetEnvironment(macCatalyst)
         guard #available(iOS 26.0, *), let task = box.task as? BGContinuedProcessingTask else { return }
         task.progress.totalUnitCount = Int64(max(total, 1)) * 100
         task.progress.completedUnitCount = min(Int64(done) * 100 + ticks, task.progress.totalUnitCount)
         task.updateTitle("Preparing the AI voice", subtitle: "\(done) of \(total) cards")
+        #endif
     }
 
     /// When iOS wants its time back: the work stops after the card under

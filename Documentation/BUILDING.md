@@ -28,7 +28,7 @@ tag, and the Rust build needs it.
 ```bash
 # Rust toolchain
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-ios-macabi
 
 # watchOS is a tier-3 Rust target: std is not distributed for it, so the watch
 # slice is built from source with -Z build-std on nightly.
@@ -48,8 +48,8 @@ cd AmgiApp && xcodegen generate && cd .. # 3. AmgiApp.xcodeproj
 open AmgiApp/AmgiApp.xcodeproj           # 4. build and run (⌘R)
 ```
 
-Step 1 cross-compiles for iOS device, iOS simulator and watchOS simulator, then
-packages the three slices. The first run takes several minutes; later runs are
+Step 1 cross-compiles for iOS device, iOS simulator, watchOS simulator and the
+Mac (Mac Catalyst, Apple silicon), then packages the four slices. The first run takes several minutes; later runs are
 incremental.
 
 ### When to re-run which
@@ -62,9 +62,16 @@ incremental.
   fresh clone. Expect Xcode to rewrite the generated project while it is open;
   `project.yml` is the source.
 
+### The Mac app
+
+The Mac app is the iOS target built with Mac Catalyst (`SUPPORTS_MACCATALYST`
+in `project.yml`). In Xcode pick **My Mac** as the run destination and press ⌘R.
+The widget extension is iPhone-only; the Mac build uses
+`AmgiApp-Mac.entitlements` (the app group, plus the microphone the Mac asks for).
+
 ## Tests
 
-`AnkiRustLib.xcframework` ships iOS and watchOS slices, so `swift test` on the
+`AnkiRustLib.xcframework` ships iOS, Mac Catalyst and watchOS slices, so `swift test` on the
 host cannot link anything that reaches `AnkiBackend`. **Tests run on a simulator
 destination:**
 

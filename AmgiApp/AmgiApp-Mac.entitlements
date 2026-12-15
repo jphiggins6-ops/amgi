@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!--
+  The Mac app's (Mac Catalyst). As AmgiApp.entitlements, without the
+  iPhone's Enhanced Security entitlements, plus the microphone, which a
+  Mac app signed with the hardened runtime has to ask for: hands-free
+  mode listens with it.
+-->
+<dict>
+    <key>com.apple.security.application-groups</key>
+    <array>
+        <string>group.com.amgiapp</string>
+    </array>
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+</dict>
+</plist>

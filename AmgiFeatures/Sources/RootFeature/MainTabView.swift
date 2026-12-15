@@ -89,6 +89,8 @@ struct MainTabView: View {
                 }
             }
         }
+        // A sidebar on the Mac (and iPad); the usual tab bar on iPhone.
+        .tabViewStyle(.sidebarAdaptable)
         .background {
             Button("Settings") {
                 selection = .library

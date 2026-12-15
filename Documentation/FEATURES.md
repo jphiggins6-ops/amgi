@@ -75,6 +75,7 @@ What Amgi does today. For how it is put together, see [ARCHITECTURE.md](ARCHITEC
 ## Beyond the phone
 
 - **Home-screen widgets** — small, medium, and large families driven by a precomputed forecast timeline, configurable per deck through AppIntents, with no background refresh required.
+- **Mac app** — the same app running natively on Apple-silicon Macs (Mac Catalyst), with every feature of the iPhone version, a sidebar in place of the tab bar, and ⌘, for Settings. It stays in step with the iPhone through the same sync server and automatic sync. Settings, API keys and AI voice recordings stay on each device: enter the keys again in the Mac's Settings.
 - **Apple Watch app** — deck list, card review with audio playback, stats, and sync, with the Anki engine running on-device.
 - **Shortcuts and Siri** — study a deck, sync the collection, or ask how many cards are due, from Shortcuts, Spotlight, or by voice.
 
