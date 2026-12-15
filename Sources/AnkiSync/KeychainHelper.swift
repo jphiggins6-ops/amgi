@@ -133,11 +133,12 @@ public enum KeychainHelper: Sendable {
 
     private static func saveRaw(account: String, value: String) throws {
         let data = Data(value.utf8)
-        let identity: [String: Any] = [
+        var identity: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
+        identity.merge(KeychainPlacement.attributes) { $1 }
 
         // Update in place when the item exists. The previous
         // delete-then-add lost the old value outright if SecItemAdd then
@@ -158,7 +159,9 @@ public enum KeychainHelper: Sendable {
         // ThisDeviceOnly: the sync host key is re-obtainable by logging in
         // again, so there is no reason to let it ride an encrypted backup
         // onto a different device.
-        insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        if KeychainPlacement.usesAccessibility {
+            insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        }
         let status = SecItemAdd(insert as CFDictionary, nil)
         guard status == errSecSuccess else {
             throw KeychainError.saveFailed(status)
@@ -166,13 +169,14 @@ public enum KeychainHelper: Sendable {
     }
 
     private static func loadRaw(account: String) -> String? {
-        let query: [String: Any] = [
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
+        query.merge(KeychainPlacement.attributes) { $1 }
         var result: AnyObject?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         guard status == errSecSuccess, let data = result as? Data else { return nil }
@@ -180,15 +184,34 @@ public enum KeychainHelper: Sendable {
     }
 
     private static func deleteRaw(account: String) {
-        let query: [String: Any] = [
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
+        query.merge(KeychainPlacement.attributes) { $1 }
         SecItemDelete(query as CFDictionary)
     }
 }
 
 public enum KeychainError: Error, Sendable {
     case saveFailed(OSStatus)
+}
+
+/// Which keychain the items live in.
+///
+/// On iPhone (and the watch) there is only one. The Mac app (Mac Catalyst)
+/// would default to the iPhone-style keychain, which a Mac app can use only
+/// when signed with a keychain-access-group entitlement from a provisioning
+/// profile — without one every save fails (errSecMissingEntitlement). So on
+/// the Mac the items go in the ordinary login keychain, which needs nothing.
+/// That keychain has no "this device only" setting, so it is left out there.
+enum KeychainPlacement {
+    #if targetEnvironment(macCatalyst)
+    static var attributes: [String: Any] { [kSecUseDataProtectionKeychain as String: false] }
+    static let usesAccessibility = false
+    #else
+    static var attributes: [String: Any] { [:] }
+    static let usesAccessibility = true
+    #endif
 }

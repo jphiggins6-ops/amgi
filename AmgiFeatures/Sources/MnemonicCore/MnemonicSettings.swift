@@ -90,14 +90,25 @@ struct KeychainKey: Sendable {
     let service: String
     let account: String
 
+    /// The Mac app keeps keys in the ordinary login keychain: the
+    /// iPhone-style one it would default to needs a signing entitlement the
+    /// Mac build doesn't have, and every save failed without it. The login
+    /// keychain has no "this device only" setting, so `save` leaves that out.
+    #if targetEnvironment(macCatalyst)
+    private static var placement: [String: Any] { [kSecUseDataProtectionKeychain as String: false] }
+    #else
+    private static var placement: [String: Any] { [:] }
+    #endif
+
     func load() -> String? {
-        let query: [String: Any] = [
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
+        query.merge(Self.placement) { $1 }
         var result: AnyObject?
         guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
               let data = result as? Data,
@@ -111,11 +122,12 @@ struct KeychainKey: Sendable {
     /// failed write never leaves the old key deleted.
     func save(_ key: String) throws {
         let data = Data(key.trimmingCharacters(in: .whitespacesAndNewlines).utf8)
-        let identity: [String: Any] = [
+        var identity: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
+        identity.merge(Self.placement) { $1 }
         let updateStatus = SecItemUpdate(identity as CFDictionary, [kSecValueData as String: data] as CFDictionary)
         if updateStatus == errSecSuccess { return }
         guard updateStatus == errSecItemNotFound else { throw MnemonicError.keychain(updateStatus) }
@@ -125,17 +137,20 @@ struct KeychainKey: Sendable {
         // ThisDeviceOnly: a paid API key shouldn't ride a backup onto
         // another device without the owner re-entering it. AfterFirstUnlock:
         // hands-free mode reads it with the screen locked.
+        #if !targetEnvironment(macCatalyst)
         insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        #endif
         let status = SecItemAdd(insert as CFDictionary, nil)
         guard status == errSecSuccess else { throw MnemonicError.keychain(status) }
     }
 
     func delete() {
-        let query: [String: Any] = [
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
+        query.merge(Self.placement) { $1 }
         SecItemDelete(query as CFDictionary)
     }
 }
