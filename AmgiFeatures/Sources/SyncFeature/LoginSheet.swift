@@ -20,15 +20,35 @@ struct LoginSheet: View {
     @State private var password = ""
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @FocusState private var focus: Field?
+
+    private enum Field: Hashable { case username, password }
 
     var body: some View {
         NavigationStack {
             Form {
+                // Labels hidden, prompts shown, bordered, and the first field
+                // focused on open: in the Mac app's form layout a titled field
+                // turns into a label beside a borderless blank, with nothing
+                // showing where to click — the server URL field already
+                // worked this way.
                 Section {
-                    TextField("Username", text: $username)
+                    TextField("Username", text: $username, prompt: Text("AnkiWeb email or username"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .textContentType(.username)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
-                    SecureField("Password", text: $password)
+                        .focused($focus, equals: .username)
+                        .onSubmit { focus = .password }
+                    SecureField("Password", text: $password, prompt: Text("Password"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .textContentType(.password)
+                        .focused($focus, equals: .password)
+                        .onSubmit { Task { await login() } }
+                } header: {
+                    Text("AnkiWeb account")
                 }
                 if let errorMessage {
                     Section {
@@ -50,6 +70,7 @@ struct LoginSheet: View {
                     .disabled(username.isEmpty || password.isEmpty || isLoading)
                 }
             }
+            .onAppear { focus = .username }
             .navigationTitle("Login")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -64,6 +85,7 @@ struct LoginSheet: View {
 
 private extension LoginSheet {
     func login() async {
+        guard !username.isEmpty, !password.isEmpty, !isLoading else { return }
         isLoading = true
         errorMessage = nil
         do {
