@@ -5,7 +5,7 @@
 //  Created by Vladimir Gusev on 27.03.2026.
 //
 
-import SwiftUI
+package import SwiftUI
 import Theme
 import AnkiClients
 import AnkiSync
