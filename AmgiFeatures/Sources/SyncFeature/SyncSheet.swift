@@ -73,32 +73,37 @@ struct SyncSheet: View {
         // sync-log line (coordinator.logEntries), and isAnkiWeb derives from
         // the same value, so we avoid the extra keychain lookups.
         let endpoint = KeychainHelper.loadEndpoint()
-        return SyncSheetContent(
-            state: syncState,
-            endpoint: endpoint,
-            username: KeychainHelper.loadUsername(),
-            syncMode: syncMode,
-            isAnkiWeb: endpoint?.contains("ankiweb") ?? false,
-            logEntries: coordinator.logEntries,
-            lastSyncedLabel: lastSyncedLabel,
-            footerError: footerError,
-            onDone: { isPresented = false },
-            onChangeServer: { showServerSetup = true },
-            onLogout: { logout() },
-            onSetUpServer: { showServerSetup = true },
-            onRetryFooter: { Task { await coordinator.startSync() } },
-            onStartSync: { Task { await startSync() } },
-            onFullSync: { direction in Task { await fullSync(direction) } },
-            onMerge: { Task { await mergeFullSync() } }
-        )
-        .sheet(isPresented: $showLogin) {
-            LoginSheet(isPresented: $showLogin) {
-                Task { await startSync() }
-            }
-        }
-        .sheet(isPresented: $showServerSetup) {
-            ServerSetupSheet(isPresented: $showServerSetup) {
-                Task { await startSync() }
+        // The sign-in and server forms replace the sheet's content rather
+        // than opening as sheets on top of it: on the Mac a text field in a
+        // sheet stacked on a sheet took no typing.
+        return Group {
+            if showLogin {
+                LoginSheet(isPresented: $showLogin) {
+                    Task { await startSync() }
+                }
+            } else if showServerSetup {
+                ServerSetupSheet(isPresented: $showServerSetup) {
+                    Task { await startSync() }
+                }
+            } else {
+                SyncSheetContent(
+                    state: syncState,
+                    endpoint: endpoint,
+                    username: KeychainHelper.loadUsername(),
+                    syncMode: syncMode,
+                    isAnkiWeb: endpoint?.contains("ankiweb") ?? false,
+                    logEntries: coordinator.logEntries,
+                    lastSyncedLabel: lastSyncedLabel,
+                    footerError: footerError,
+                    onDone: { isPresented = false },
+                    onChangeServer: { showServerSetup = true },
+                    onLogout: { logout() },
+                    onSetUpServer: { showServerSetup = true },
+                    onRetryFooter: { Task { await coordinator.startSync() } },
+                    onStartSync: { Task { await startSync() } },
+                    onFullSync: { direction in Task { await fullSync(direction) } },
+                    onMerge: { Task { await mergeFullSync() } }
+                )
             }
         }
         .onChange(of: coordinator.state, initial: true) { _, state in

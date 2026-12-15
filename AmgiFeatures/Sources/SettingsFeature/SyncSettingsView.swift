@@ -20,6 +20,7 @@ struct SyncSettingsView: View {
     @State private var showServerSetup = false
     @State private var showDisableConfirm = false
     @State private var showLogoutConfirm = false
+    @State private var showLogin = false
 
     @Environment(\.palette) private var palette
 
@@ -36,6 +37,12 @@ struct SyncSettingsView: View {
         .sheet(isPresented: $showServerSetup) {
             ServerSetupView {
                 endpoint = KeychainHelper.loadEndpoint()
+                username = KeychainHelper.loadUsername()
+                isLoggedIn = KeychainHelper.loadHostKey() != nil
+            }
+        }
+        .sheet(isPresented: $showLogin) {
+            LoginSheet(isPresented: $showLogin) {
                 username = KeychainHelper.loadUsername()
                 isLoggedIn = KeychainHelper.loadHostKey() != nil
             }
@@ -104,6 +111,16 @@ struct SyncSettingsView: View {
 
         SettingsSectionHeader(title: "Actions")
         SettingsGroup {
+            if !isLoggedIn {
+                SettingsButtonRow(
+                    title: "Sign In…",
+                    systemImage: "key",
+                    tone: .accent
+                ) {
+                    showLogin = true
+                }
+                SettingsSeparator()
+            }
             SettingsButtonRow(
                 title: "Change Server…",
                 systemImage: "arrow.triangle.2.circlepath",

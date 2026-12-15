@@ -10,11 +10,17 @@ import Theme
 import AnkiClients
 import AnkiSync
 
-struct LoginSheet: View {
+/// The sync sign-in form. Shared with Settings → Sync Server.
+package struct LoginSheet: View {
     @Environment(\.palette) private var palette
 
     @Binding var isPresented: Bool
     let onSuccess: () -> Void
+
+    package init(isPresented: Binding<Bool>, onSuccess: @escaping () -> Void) {
+        _isPresented = isPresented
+        self.onSuccess = onSuccess
+    }
 
     @State private var username = ""
     @State private var password = ""
@@ -24,7 +30,7 @@ struct LoginSheet: View {
 
     private enum Field: Hashable { case username, password }
 
-    var body: some View {
+    package var body: some View {
         NavigationStack {
             Form {
                 // Labels hidden, prompts shown, bordered, and the first field
