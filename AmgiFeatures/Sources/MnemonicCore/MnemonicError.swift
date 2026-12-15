@@ -28,7 +28,7 @@ public enum MnemonicError: LocalizedError, Equatable, Sendable {
         case .imageService(let message):
             return "OpenAI: \(message)"
         case .keychain(let status):
-            return "Couldn't save the key to this iPhone's Keychain (error \(status))."
+            return "Couldn't save the key to this device's Keychain (error \(status))."
         }
     }
 }
