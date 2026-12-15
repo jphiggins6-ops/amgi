@@ -67,7 +67,9 @@ incremental.
 The Mac app is the iOS target built with Mac Catalyst (`SUPPORTS_MACCATALYST`
 in `project.yml`). In Xcode pick **My Mac** as the run destination and press ⌘R.
 The widget extension is iPhone-only; the Mac build uses
-`AmgiApp-Mac.entitlements` (the app group, plus the microphone the Mac asks for).
+`AmgiApp-Mac.entitlements` (the app group, the microphone the Mac asks for, and a keychain group, without
+which saving the sync login fails with -34018). The Mac build needs a signing
+Team: free Apple ID teams work.
 
 ## Tests
 
