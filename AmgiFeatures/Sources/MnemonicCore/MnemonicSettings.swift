@@ -90,86 +90,52 @@ struct KeychainKey: Sendable {
     let service: String
     let account: String
 
-    /// Where the key may live. On iPhone there's one keychain. The Mac app
-    /// has two: the ordinary login keychain, tried first, and the
-    /// iPhone-style one, which only works when the Mac build's signing
-    /// carries a keychain access group.
-    #if targetEnvironment(macCatalyst)
-    private static var placements: [[String: Any]] {
-        [
-            [kSecUseDataProtectionKeychain as String: false],
-            [kSecUseDataProtectionKeychain as String: true],
-        ]
-    }
-    #else
-    private static var placements: [[String: Any]] { [[:]] }
-    #endif
-
-    private func identity(_ placement: [String: Any]) -> [String: Any] {
-        var query: [String: Any] = [
+    func load() -> String? {
+        let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
         ]
-        query.merge(placement) { $1 }
-        return query
-    }
-
-    func load() -> String? {
-        for placement in Self.placements {
-            var query = identity(placement)
-            query[kSecReturnData as String] = true
-            query[kSecMatchLimit as String] = kSecMatchLimitOne
-            var result: AnyObject?
-            guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-                  let data = result as? Data,
-                  let key = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !key.isEmpty
-            else { continue }
-            return key
-        }
-        return nil
+        var result: AnyObject?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data,
+              let key = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !key.isEmpty
+        else { return nil }
+        return key
     }
 
     /// Update in place, else add — the same order as `KeychainHelper`, so a
     /// failed write never leaves the old key deleted.
     func save(_ key: String) throws {
         let data = Data(key.trimmingCharacters(in: .whitespacesAndNewlines).utf8)
-        var lastStatus: OSStatus = errSecSuccess
-        for (index, placement) in Self.placements.enumerated() {
-            let status = save(data, placement: placement)
-            if status == errSecSuccess {
-                // A stale copy in the other Mac keychain would shadow this one.
-                for other in Self.placements.indices where other != index {
-                    SecItemDelete(identity(Self.placements[other]) as CFDictionary)
-                }
-                return
-            }
-            lastStatus = status
-        }
-        throw MnemonicError.keychain(lastStatus)
-    }
+        let identity: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        let updateStatus = SecItemUpdate(identity as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if updateStatus == errSecSuccess { return }
+        guard updateStatus == errSecItemNotFound else { throw MnemonicError.keychain(updateStatus) }
 
-    private func save(_ data: Data, placement: [String: Any]) -> OSStatus {
-        let item = identity(placement)
-        let updateStatus = SecItemUpdate(item as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-        guard updateStatus == errSecItemNotFound else { return updateStatus }
-
-        var insert = item
+        var insert = identity
         insert[kSecValueData as String] = data
         // ThisDeviceOnly: a paid API key shouldn't ride a backup onto
         // another device without the owner re-entering it. AfterFirstUnlock:
-        // hands-free mode reads it with the screen locked. The Mac's login
-        // keychain has no such setting, so it's left out there.
-        if placement[kSecUseDataProtectionKeychain as String] as? Bool != false {
-            insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        }
-        return SecItemAdd(insert as CFDictionary, nil)
+        // hands-free mode reads it with the screen locked.
+        insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let status = SecItemAdd(insert as CFDictionary, nil)
+        guard status == errSecSuccess else { throw MnemonicError.keychain(status) }
     }
 
     func delete() {
-        for placement in Self.placements {
-            SecItemDelete(identity(placement) as CFDictionary)
-        }
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        SecItemDelete(query as CFDictionary)
     }
 }
