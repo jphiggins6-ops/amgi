@@ -147,7 +147,7 @@ import Testing
         #expect(AppIconBadge.cardsLeft.count(.unknown) == nil)
     }
 
-    @Test func theIconTurnsGreenOnceWhatItCountsIsDone() {
+    @Test func todayIsDoneOnceWhatTheIconCountsIsDone() {
         let noon = date(10, 12)
         #expect(!AppIconBadge.cardsLeft.isDone(today(), at: noon, calendar: calendar))
         #expect(!AppIconBadge.cardsLeft.isDone(today(reviewsLeft: 0), at: noon, calendar: calendar), "new cards still left")

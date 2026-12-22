@@ -10,42 +10,21 @@ import AppCore
 import UIKit
 #endif
 
-/// Turns Amgi's icon green once today is done, and back to the usual blue
-/// stars when a new day starts. `updateAppIcon` decides which.
+/// Puts Amgi's usual blue icon back if an earlier version left it green.
+///
+/// The icon used to turn green once today was done. It no longer does, but
+/// iOS remembers an app's chosen icon across updates, so one that was green
+/// at the time has to be changed back, once.
 ///
 /// iOS only lets an app change its icon while it's open, and says so in an
-/// alert each time ("You have changed the icon for “Amgi”"). So a change
-/// waits until the app is in front with nothing else open, where the alert
-/// can't get in the way of a sheet that's opening, and it can be held back
-/// while something is about to open by itself, like the end-of-day summary.
+/// alert ("You have changed the icon for “Amgi”"). So the change waits until
+/// the app is in front with nothing else open. The green icon stays in the
+/// asset catalog (AppIconDone, named in project.yml) so that iOS still has
+/// it to change from.
 @MainActor
-public enum AppIconColor {
-    /// The green icon's set in Assets.xcassets, named in project.yml's
-    /// ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES.
-    static let doneIconName = "AppIconDone"
-
-    /// Whether the icon should be green, as last asked.
-    private static var wantsDone: Bool?
-    private static var heldUntil: Date?
+enum AppIconColor {
     private static var isChanging = false
     private static var attempt: Task<Void, Never>?
-
-    /// Green when `done`, the usual icon otherwise, as soon as the app is
-    /// in front with nothing else open.
-    public static func show(done: Bool) {
-        wantsDone = done
-        applySoon()
-    }
-
-    /// Holds changes back until `release()`, for two minutes at most.
-    public static func hold() {
-        heldUntil = Date().addingTimeInterval(120)
-    }
-
-    public static func release() {
-        heldUntil = nil
-        applySoon()
-    }
 
     /// Unit tests and previews have no icon to change.
     static var isTestOrPreview: Bool {
@@ -54,7 +33,8 @@ public enum AppIconColor {
             || environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
     }
 
-    private static func applySoon() {
+    /// Does nothing when the icon is already the usual one.
+    static func restoreUsual() {
         guard !isTestOrPreview else { return }
         attempt?.cancel()
         attempt = Task {
@@ -62,27 +42,22 @@ public enum AppIconColor {
             // app may only just have opened.
             for _ in 0..<10 {
                 if Task.isCancelled { return }
-                if await applied() { return }
+                if await restored() { return }
                 try? await Task.sleep(for: .seconds(1))
             }
         }
     }
 
-    /// Whether the icon is as wanted, or can't be changed at all.
-    private static func applied() async -> Bool {
+    /// Whether the icon is the usual one, or can't be changed at all.
+    private static func restored() async -> Bool {
         #if canImport(UIKit)
-        guard let done = wantsDone else { return true }
         let app = UIApplication.shared
-        // False until the project lists the green icon (see `doneIconName`).
-        guard app.supportsAlternateIcons else { return true }
-        let wanted = done ? doneIconName : nil
-        if app.alternateIconName == wanted { return true }
-        if let until = heldUntil, until > Date() { return false }
+        guard app.supportsAlternateIcons, app.alternateIconName != nil else { return true }
         guard !isChanging, app.applicationState == .active, !somethingIsOpen else { return false }
         isChanging = true
         defer { isChanging = false }
         do {
-            try await app.setAlternateIconName(wanted)
+            try await app.setAlternateIconName(nil)
             return true
         } catch {
             Log.widget.error("Changing the app icon failed: \(error)")

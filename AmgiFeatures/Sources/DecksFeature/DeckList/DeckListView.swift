@@ -118,17 +118,11 @@ package struct DeckListView: View {
                 let finishing = Task { await model.finishStudyNow(launch.deckId) }
                 finishingStudyNow = finishing
                 // The round that completes today's minimum is followed by
-                // the day's summary, once the review screen has gone. The
-                // icon turns green after it's closed: iPhone's "icon
-                // changed" alert would get in its way.
+                // the day's summary, once the review screen has gone.
                 if launch.round.finishesTheDay {
-                    AppIconColor.hold()
                     Task {
                         await finishing.value
-                        guard await model.isDoneForToday() else {
-                            AppIconColor.release()
-                            return
-                        }
+                        guard await model.isDoneForToday() else { return }
                         try? await Task.sleep(for: .milliseconds(600))
                         showTodaySummary = true
                     }
@@ -142,19 +136,14 @@ package struct DeckListView: View {
                 longAnswers = nil
                 guard launch.requiredBefore > 0 else { return }
                 // The cards that were holding today up may be done now.
-                AppIconColor.hold()
                 Task {
-                    guard await model.isDoneForToday() else {
-                        AppIconColor.release()
-                        return
-                    }
+                    guard await model.isDoneForToday() else { return }
                     try? await Task.sleep(for: .milliseconds(600))
                     showTodaySummary = true
                 }
             }
         }
         .sheet(isPresented: $showTodaySummary, onDismiss: {
-            AppIconColor.release()
             Task { await model.load() }
         }) {
             TodaySummarySheet()

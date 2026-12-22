@@ -11,7 +11,7 @@ import UserNotifications
 
 /// Brings Amgi's home-screen icon up to date with today, as chosen in
 /// Settings → Review → App Icon: the red number is what's left of today's
-/// minimum, and the stars turn green once it's done (`AppIconColor`).
+/// minimum. Also records a finished day for the habit tracker.
 ///
 /// The number also moves on by itself at each of the next few rollovers
 /// while the app is closed: local notifications that carry nothing but a
@@ -22,16 +22,14 @@ import UserNotifications
 public func updateAppIcon(
     _ today: TodaySnapshot? = TodaySnapshotStore.read(),
     style: AppIconBadge = ReviewPreferences.appIconBadge,
-    turnsGreen: Bool = ReviewPreferences.appIconTurnsGreen,
     now: Date = Date()
 ) async {
     // Not from tests or previews: there's no icon to change, and the
     // notification center can't be reached from them.
     guard !AppIconColor.isTestOrPreview else { return }
-    let done = style.isDone(today, at: now)
-    AppIconColor.show(done: turnsGreen && done)
+    AppIconColor.restoreUsual()
     // For the habit tracker, through the app group.
-    if done, let today { StudyDoneSignal.record(today, at: now) }
+    if let today, style.isDone(today, at: now) { StudyDoneSignal.record(today, at: now) }
     #if os(iOS)
     await IconBadge.update(today, style: style, now: now)
     #endif

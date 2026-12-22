@@ -49,7 +49,8 @@ public enum AppIconBadge: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Whether the icon turns green: everything it counts is done for the
+    /// Whether everything the icon counts is done, for the habit tracker
+    /// (`StudyDoneSignal`): for the
     /// Anki day `date` falls in. With the number off, that's today's whole
     /// minimum.
     public func isDone(_ today: TodaySnapshot?, at date: Date, calendar: Calendar = .current) -> Bool {

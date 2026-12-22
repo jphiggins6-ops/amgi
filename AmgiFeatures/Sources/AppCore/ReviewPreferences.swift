@@ -57,7 +57,6 @@ public enum ReviewPreferences {
         public static let aiVoiceTogether = "review_pref_ai_voice_together"
         public static let aiVoiceAutoPrepare = "review_pref_ai_voice_auto_prepare"
         public static let appIconBadge = "review_pref_app_icon_badge"
-        public static let appIconTurnsGreen = "review_pref_app_icon_turns_green"
     }
 
     public static var handsFreeSpeed: HandsFreeSpeed {
@@ -143,12 +142,6 @@ public enum ReviewPreferences {
     /// unless changed in Settings.
     public static var appIconBadge: AppIconBadge {
         UserDefaults.standard.string(forKey: Keys.appIconBadge).flatMap(AppIconBadge.init(rawValue:)) ?? .cardsLeft
-    }
-
-    /// Whether the icon's stars turn green once today is done. On unless
-    /// switched off in Settings.
-    public static var appIconTurnsGreen: Bool {
-        UserDefaults.standard.object(forKey: Keys.appIconTurnsGreen) as? Bool ?? true
     }
 
     /// A card forgotten this many times is flagged orange when it's

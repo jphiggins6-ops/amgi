@@ -141,8 +141,8 @@ public enum TodayWidgetState: Equatable, Sendable {
 
 /// The day's studying done, for other apps of the same developer team to
 /// read through the app group (`group.com.amgiapp`): the habit tracker
-/// ticks its "Anki" habit with it. Written when today's minimum is done, as
-/// the icon turns green (`updateAppIcon`), and never cleared: a reader
+/// ticks its "Anki" habit with it. Written when today's minimum is done
+/// (`updateAppIcon`), and never cleared: a reader
 /// compares the day with its own today.
 ///
 /// In the group's shared defaults (`UserDefaults(suiteName:
@@ -175,7 +175,7 @@ public enum StudyDoneSignal {
 /// with the Library's own button for them when there's time.
 ///
 /// Its cards stay out of the Reviews and New buttons, and a card due there
-/// becomes part of today's minimum (the green icon, the habit tracker's
+/// becomes part of today's minimum (the widget, the habit tracker's
 /// tick) only once it has waited `graceDays` past its due date: due on
 /// Monday, it's optional Monday to Wednesday and required from Thursday.
 /// A top-level deck, made the first time the Library opens.
@@ -201,7 +201,7 @@ public enum LongAnswers {
 /// The Peripheral Nerve Examination deck: studied with Reviews and New
 /// buttons of its own in the Library, whenever there's time. Its cards stay
 /// out of the main Reviews and New buttons and never count toward today's
-/// minimum (the green icon, the widget, the habit tracker's tick). Found
+/// minimum (the widget, the habit tracker's tick). Found
 /// wherever it sits in the deck tree.
 public enum NerveExam {
     public static let deckName = "Peripheral Nerve Examination"
