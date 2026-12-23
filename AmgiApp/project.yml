@@ -10,6 +10,10 @@ options:
   # below stays a `type: folder` reference at its original path, so the bundle
   # layout is unchanged — only the Xcode group tree is tidied.
   createIntermediateGroups: true
+# The signing team, kept outside this generated project (Signing.xcconfig).
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -182,6 +186,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.amgiapp.AmgiApp
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: AmgiApp.entitlements
+        CODE_SIGN_IDENTITY: Apple Development
         # The Mac app: this same app built with Mac Catalyst, its interface
         # optimised for the Mac (device family 6) rather than scaled from
         # the iPad's. Pick "My Mac" as the run destination. It syncs with
@@ -251,6 +256,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.amgiapp.AmgiApp.widget
         INFOPLIST_FILE: Sources/Widgets/Info.plist
         CODE_SIGN_ENTITLEMENTS: AmgiWidget.entitlements
+        CODE_SIGN_IDENTITY: Apple Development
 
   AmgiWatchApp:
     type: application

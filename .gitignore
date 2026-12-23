@@ -34,3 +34,6 @@ design/
 .build-benchmark/
 
 AmgiApp/*.xcodeproj/
+
+# Your own signing team (scripts/setup-signing.sh)
+Signing.local.xcconfig

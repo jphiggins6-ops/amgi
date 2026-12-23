@@ -1,0 +1,5 @@
+// Signing for every target. The team itself is yours alone, so it lives in
+// Signing.local.xcconfig, which git ignores: scripts/setup-signing.sh writes
+// it. Without that file, pick a team in Xcode's Signing & Capabilities.
+CODE_SIGN_STYLE = Automatic
+#include? "Signing.local.xcconfig"

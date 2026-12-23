@@ -62,6 +62,13 @@ incremental.
   fresh clone. Expect Xcode to rewrite the generated project while it is open;
   `project.yml` is the source.
 
+### Signing
+
+Pick your team once for AmgiApp in Xcode's Signing & Capabilities, quit Xcode,
+and run `./scripts/setup-signing.sh`. It saves the team for every target in
+`AmgiApp/Signing.local.xcconfig` (gitignored) and regenerates the project, so
+`xcodegen generate` no longer forgets it.
+
 ### The Mac app
 
 The Mac app is the iOS target built with Mac Catalyst (`SUPPORTS_MACCATALYST`
