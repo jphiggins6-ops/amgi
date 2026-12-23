@@ -311,13 +311,43 @@ private struct PinFieldButton: View {
 // MARK: - Cloze
 
 /// Under a field cloze deletions go in: the cards they make, or how to
-/// make the first.
+/// make the first. On the Mac, which shows no bar above a keyboard, the
+/// cloze buttons are here too, with Anki's own shortcuts.
 struct ClozeFieldSummary: View {
     let html: String
 
     @Environment(\.palette) private var palette
 
+    /// Where the Cloze button is, to finish "Select words to hide, then".
+    static var howToHide: String {
+        #if targetEnvironment(macCatalyst)
+        return "click Cloze under the field (⇧⌘C)"
+        #else
+        return "tap Cloze above the keyboard"
+        #endif
+    }
+
     var body: some View {
+        #if targetEnvironment(macCatalyst)
+        HStack(spacing: AmgiSpacing.sm) {
+            Button("Cloze") {
+                RichNoteFieldEditor.Coordinator.hideSelection(sameCard: false)
+            }
+            .keyboardShortcut("c", modifiers: [.command, .shift])
+            Button("Same Card") {
+                RichNoteFieldEditor.Coordinator.hideSelection(sameCard: true)
+            }
+            .keyboardShortcut("c", modifiers: [.command, .shift, .option])
+            summaryText
+        }
+        // Each button takes its own click, not the whole row.
+        .buttonStyle(.borderless)
+        #else
+        summaryText
+        #endif
+    }
+
+    private var summaryText: some View {
         Text(verbatim: summary)
             .amgiFont(.caption)
             .foregroundStyle(palette.textSecondary)
@@ -326,7 +356,7 @@ struct ClozeFieldSummary: View {
     private var summary: String {
         let numbers = ClozeEditing.numbers(in: html)
         guard !numbers.isEmpty else {
-            return "Select words to hide, then tap Cloze above the keyboard."
+            return "Select words to hide, then \(Self.howToHide)."
         }
         let cards = numbers.map { "c\($0)" }.joined(separator: ", ")
         return numbers.count == 1 ? "Makes 1 card: \(cards)" : "Makes \(numbers.count) cards: \(cards)"

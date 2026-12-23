@@ -212,7 +212,7 @@ final class AddNoteModel {
         // none, there'd be nothing to study.
         if !clozeFieldNames.isEmpty,
            !fieldValues.indices.contains(where: { isClozeField($0) && !ClozeEditing.numbers(in: fieldValues[$0]).isEmpty }) {
-            errorMessage = "Hide something first: select words in \(clozeFieldNames[0]) and tap Cloze above the keyboard."
+            errorMessage = "Hide something first: select words in \(clozeFieldNames[0]) and \(ClozeFieldSummary.howToHide)."
             return false
         }
         isSaving = true

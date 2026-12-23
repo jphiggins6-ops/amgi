@@ -203,6 +203,24 @@ final class DeckListModel {
         return nil
     }
 
+    /// The deck the Library's Add Card button puts cards in.
+    static let addCardDeckName = "1_Neuro_Life"
+
+    /// That deck, wherever it sits in the deck tree; nil if there's none.
+    func addCardDeck() async throws -> DeckInfo? {
+        Self.addCardDeck(in: try await deckClient.fetchAll())
+    }
+
+    /// The top-level deck of that name first, then one inside another deck.
+    static func addCardDeck(in decks: [DeckInfo]) -> DeckInfo? {
+        func isNamed(_ name: String) -> Bool {
+            name.caseInsensitiveCompare(addCardDeckName) == .orderedSame
+        }
+        let addable = decks.filter { !$0.isFiltered }
+        return addable.first { isNamed($0.name) }
+            ?? addable.first { isNamed($0.name.components(separatedBy: "::").last ?? "") }
+    }
+
     /// The deck's new cards when it sits inside a deck the New button
     /// draws from, and so are counted in that deck's: taken off the New
     /// button's count. A guess when the parent's own limit is the smaller.

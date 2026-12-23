@@ -169,6 +169,7 @@ struct RichNoteFieldEditor: UIViewRepresentable {
 
         func textViewDidBeginEditing(_ textView: UITextView) {
             isEditing = true
+            if clozeTools { Self.lastClozeEditor = self }
         }
 
         func textViewDidEndEditing(_ textView: UITextView) {
@@ -352,6 +353,18 @@ struct RichNoteFieldEditor: UIViewRepresentable {
             let text = textView.text ?? ""
             let number = sameCard ? ClozeEditing.highestNumber(in: text) : ClozeEditing.nextNumber(in: text)
             apply(ClozeEditing.wrapping(textView.selectedRange, in: text, number: number))
+        }
+
+        /// The cloze field last typed in, for the Mac's cloze buttons: they
+        /// sit under the field, as a Mac shows no bar above a keyboard.
+        private static weak var lastClozeEditor: Coordinator?
+
+        /// `newCloze` in the field last typed in, which keeps its selection
+        /// and takes the cursor back.
+        static func hideSelection(sameCard: Bool) {
+            guard let editor = lastClozeEditor, let textView = editor.textView, textView.window != nil else { return }
+            textView.becomeFirstResponder()
+            editor.newCloze(sameCard: sameCard)
         }
 
         /// The deletion the cursor is in, moved to card `number`.

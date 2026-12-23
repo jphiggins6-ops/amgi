@@ -15,6 +15,19 @@ import ReviewFeature
 @MainActor
 @Suite struct StudyNowDeckTests {
 
+    // MARK: - Add Card
+
+    @Test func addCardFindsItsDeckWhereverItSits() {
+        let other = DeckInfo(id: DeckID(1), name: "Default")
+        let filtered = DeckInfo(id: DeckID(2), name: "1_Neuro_Life", isFiltered: true)
+        let nested = DeckInfo(id: DeckID(3), name: "Medicine::1_Neuro_Life")
+        let topLevel = DeckInfo(id: DeckID(4), name: "1_Neuro_Life")
+        let child = DeckInfo(id: DeckID(5), name: "1_Neuro_Life::Stroke")
+        #expect(DeckListModel.addCardDeck(in: [other, filtered, nested, child])?.id == nested.id)
+        #expect(DeckListModel.addCardDeck(in: [nested, topLevel])?.id == topLevel.id, "top-level first")
+        #expect(DeckListModel.addCardDeck(in: [other, filtered, child]) == nil)
+    }
+
     // MARK: - Reviews
 
     @Test func reviewsGatherEveryDueUnflaggedCardOutsidePNotYetAnsweredTodayInRandomOrder() async throws {

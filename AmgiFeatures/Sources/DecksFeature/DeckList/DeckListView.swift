@@ -27,6 +27,9 @@ package struct DeckListView: View {
     @State private var wentToBackground = false
     @State private var model: DeckListModel
     @State private var showCreateSheet = false
+    /// The deck Add Card is open for.
+    @State private var addCardDeck: DeckInfo?
+    @State private var addCardProblem: String?
     @State private var showBrowse = false
     @State private var showFilteredDecks = false
     @State private var showMnemonics = false
@@ -157,6 +160,20 @@ package struct DeckListView: View {
         } message: { message in
             Text(message)
         }
+        #if canImport(UIKit)
+        .sheet(item: $addCardDeck) { deck in
+            AddNoteView(preselectedDeckId: deck.id) {}
+        }
+        #endif
+        .alert(
+            "Can’t add a card",
+            isPresented: Binding(get: { addCardProblem != nil }, set: { if !$0 { addCardProblem = nil } }),
+            presenting: addCardProblem
+        ) { _ in
+            Button("OK") {}
+        } message: { problem in
+            Text(problem)
+        }
         .sheet(isPresented: $showCreateSheet) {
             CreateDeckSheet {
                 showCreateSheet = false
@@ -190,6 +207,18 @@ package struct DeckListView: View {
                 ProfilePickerMenu(onSwitch: onSwitchProfile)
             }
         }
+        #if canImport(UIKit)
+        // At the leading end: the trailing one is full on an iPhone.
+        ToolbarItem(placement: .navigation) {
+            Button {
+                Task { await openAddCard() }
+            } label: {
+                Label("Add Card", systemImage: "rectangle.stack.badge.plus")
+                    .labelStyle(.titleAndIcon)
+            }
+            .keyboardShortcut("n", modifiers: [.command, .shift])
+        }
+        #endif
         ToolbarItem(placement: .primaryAction) {
             Button("Sync", systemImage: "arrow.triangle.2.circlepath", action: onSync)
                 .keyboardShortcut("r", modifiers: .command)
@@ -229,6 +258,18 @@ package struct DeckListView: View {
             } label: {
                 Label("More", systemImage: "ellipsis")
             }
+        }
+    }
+
+    private func openAddCard() async {
+        do {
+            if let deck = try await model.addCardDeck() {
+                addCardDeck = deck
+            } else {
+                addCardProblem = "There’s no deck named “\(DeckListModel.addCardDeckName)”. Sync if it’s on another device, or make it with the + button."
+            }
+        } catch {
+            addCardProblem = error.localizedDescription
         }
     }
 
